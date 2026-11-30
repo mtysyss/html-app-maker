@@ -6,6 +6,15 @@ import subprocess
 import urllib.parse
 import plistlib
 
+CHROMIUM_BUNDLES = (
+    "com.google.chrome",
+    "com.microsoft.edgemac",
+    "com.brave.browser",
+    "com.vivaldi.vivaldi",
+    "company.thebrowser.browser",
+    "org.chromium.chromium",
+)
+
 def get_default_browser_bundle_id():
     try:
         ls_path = os.path.expanduser(
@@ -23,7 +32,7 @@ def get_default_browser_bundle_id():
         pass
     return "com.apple.Safari"
 
-def get_app_path_from_bundle_id(bundle_id):
+def find_app_path(bundle_id):
     try:
         out = subprocess.check_output(
             ["mdfind", f"kMDItemCFBundleIdentifier == '{bundle_id}'"],
@@ -35,23 +44,43 @@ def get_app_path_from_bundle_id(bundle_id):
         pass
     return None
 
-def launch_with_default_browser(file_url):
-    bundle_id = get_default_browser_bundle_id()
-    app_path = get_app_path_from_bundle_id(bundle_id)
-    chromium_ids = (
-        "com.google.chrome",
-        "com.microsoft.edgemac",
-        "com.brave.browser",
-        "com.vivaldi.vivaldi",
-        "company.thebrowser.browser",
-        "org.chromium.chromium",
-    )
-    if app_path and bundle_id.lower() in chromium_ids:
+def resolve_app_mode_browser():
+    default_id = get_default_browser_bundle_id()
+    if default_id.lower() in CHROMIUM_BUNDLES:
+        path = find_app_path(default_id)
+        if path:
+            return path, True
+    for cid in CHROMIUM_BUNDLES:
+        path = find_app_path(cid)
+        if path:
+            return path, True
+    safari_path = find_app_path("com.apple.Safari") or "/Applications/Safari.app"
+    return safari_path, False
+
+def launch_now(file_url):
+    app_path, is_chromium = resolve_app_mode_browser()
+    if is_chromium:
         subprocess.Popen(["open", "-na", app_path, "--args", f"--app={file_url}"])
-    elif app_path:
-        subprocess.Popen(["open", "-a", app_path, file_url])
     else:
-        subprocess.Popen(["open", file_url])
+        scpt_lines = [
+            "tell application \"Safari\"",
+            "    activate",
+            f"    open location \"{file_url}\"",
+            "end tell",
+            "delay 0.6",
+            "tell application \"System Events\"",
+            "    tell process \"Safari\"",
+            "        try",
+            "            click menu item \"ツールバーを隠す\" of menu \"表示\" of menu bar 1",
+            "        on error",
+            "            try",
+            "                click menu item \"Hide Toolbar\" of menu \"View\" of menu bar 1",
+            "            end try",
+            "        end try",
+            "    end tell",
+            "end tell"
+        ]
+        subprocess.Popen(["osascript", "-e", "\n".join(scpt_lines)])
 
 def create_html_app(html_path, tool_res_dir):
     abs_html = os.path.abspath(html_path)
@@ -65,36 +94,36 @@ def create_html_app(html_path, tool_res_dir):
     if os.path.exists(out_app):
         shutil.rmtree(out_app)
 
-    apple_script = f'''
-set targetURL to "{file_url}"
-set bundleID to do shell script "/usr/bin/python3 -c '
-import os, plistlib
-p = os.path.expanduser(\\"~/Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist\\")
-bid = \\"com.apple.Safari\\"
-if os.path.exists(p):
-    with open(p, \\"rb\\") as f:
-        d = plistlib.load(f)
-    for h in d.get(\\"LSHandlers\\", []):
-        if h.get(\\"LSHandlerURLScheme\\") in (\\"https\\", \\"http\\") and h.get(\\"LSHandlerRoleAll\\"):
-            bid = h[\\"LSHandlerRoleAll\\"]
-            break
-print(bid)
-'"
-set lowerID to do shell script "echo " & quoted form of bundleID & " | tr '[:upper:]' '[:lower:]'"
-try
-    set appPath to POSIX path of (application id bundleID)
-    if lowerID contains "chrome" or lowerID contains "edge" or lowerID contains "brave" or lowerID contains "vivaldi" or lowerID contains "chromium" then
-        do shell script "open -na " & quoted form of appPath & " --args --app=" & quoted form of targetURL
-    else
-        do shell script "open -a " & quoted form of appPath & " " & quoted form of targetURL
-    end if
-on error
-    do shell script "open " & quoted form of targetURL
-end try
-'''
+    app_path, is_chromium = resolve_app_mode_browser()
+    if is_chromium:
+        scpt_lines = [
+            f"set appPath to \"{app_path}\"",
+            f"set targetURL to \"{file_url}\"",
+            "do shell script \"open -na \" & quoted form of appPath & \" --args --app=\" & quoted form of targetURL"
+        ]
+    else:
+        scpt_lines = [
+            "tell application \"Safari\"",
+            "    activate",
+            f"    open location \"{file_url}\"",
+            "end tell",
+            "delay 0.6",
+            "tell application \"System Events\"",
+            "    tell process \"Safari\"",
+            "        try",
+            "            click menu item \"ツールバーを隠す\" of menu \"表示\" of menu bar 1",
+            "        on error",
+            "            try",
+            "                click menu item \"Hide Toolbar\" of menu \"View\" of menu bar 1",
+            "            end try",
+            "        end try",
+            "    end tell",
+            "end tell"
+        ]
+
     tmp_scpt = f"/tmp/{os.getpid()}_launcher.applescript"
     with open(tmp_scpt, "w", encoding="utf-8") as f:
-        f.write(apple_script)
+        f.write("\n".join(scpt_lines) + "\n")
 
     subprocess.run(["osacompile", "-o", out_app, tmp_scpt], check=True)
     os.remove(tmp_scpt)
@@ -109,13 +138,11 @@ end try
         shutil.copy2(webapp_icns, os.path.join(res_dir, "webapp.icns"))
 
     info_plist = os.path.join(out_app, "Contents", "Info.plist")
-    subprocess.run(["/usr/libexec/PlistBuddy", "-c", "Delete :CFBundleIconFile", info_plist],
-                   stderr=subprocess.DEVNULL)
-    subprocess.run(["/usr/libexec/PlistBuddy", "-c", "Add :CFBundleIconFile string webapp", info_plist],
-                   check=True)
+    subprocess.run(["/usr/libexec/PlistBuddy", "-c", "Delete :CFBundleIconFile", info_plist], stderr=subprocess.DEVNULL)
+    subprocess.run(["/usr/libexec/PlistBuddy", "-c", "Add :CFBundleIconFile string webapp", info_plist], check=True)
     subprocess.run(["xattr", "-cr", out_app], stderr=subprocess.DEVNULL)
 
-    launch_with_default_browser(file_url)
+    launch_now(file_url)
 
 if __name__ == "__main__":
     if len(sys.argv) < 3:
