@@ -1,15 +1,19 @@
+on run
+	set chosenFiles to choose file with prompt "アプリ化するHTMLファイルを選択してください" of type {"public.html", "html", "htm"} with multiple selections allowed
+	processFiles(chosenFiles)
+end run
+
 on open droppedItems
-	repeat with anItem in droppedItems
-		set filePath to POSIX path of anItem
-		if filePath ends with ".html" or filePath ends with ".htm" then
-			set icnsPath to POSIX path of (path to resource "webapp.icns")
-			set pyScript to POSIX path of (path to resource "make_app.py")
-			do shell script "/usr/bin/python3 " & quoted form of pyScript & " " & quoted form of filePath & " " & quoted form of icnsPath
-		end if
-	end repeat
+	processFiles(droppedItems)
 end open
 
-on run
-	set chosenFile to choose file with prompt "appモード化するHTMLファイルを選択してください：" of type {"public.html"}
-	open {chosenFile}
-end run
+on processFiles(fileList)
+	set resPath to POSIX path of (path to resource "make_app.py")
+	set resDir to POSIX path of (path to resources folder)
+	repeat with anItem in fileList
+		set itemPath to POSIX path of anItem
+		if itemPath ends with ".html" or itemPath ends with ".htm" or itemPath ends with ".HTML" or itemPath ends with ".HTM" then
+			do shell script "/usr/bin/python3 " & quoted form of resPath & " " & quoted form of resDir & " " & quoted form of itemPath
+		end if
+	end repeat
+end processFiles

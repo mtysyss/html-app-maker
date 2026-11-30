@@ -3,31 +3,51 @@ import os
 import sys
 import urllib.parse
 import subprocess
-import tkinter as tk
-from tkinter import filedialog
 
 def get_default_browser_cmd():
     try:
         desktop_file = subprocess.check_output(
             ["xdg-settings", "get", "default-web-browser"],
             text=True, stderr=subprocess.DEVNULL
-        ).strip()
-        name = desktop_file.lower()
-        if "chrome" in name:
+        ).strip().lower()
+        if "chrome" in desktop_file:
             return ["google-chrome"], True
-        if "edge" in name:
+        if "edge" in desktop_file:
             return ["microsoft-edge"], True
-        if "brave" in name:
+        if "brave" in desktop_file:
             return ["brave-browser"], True
-        if "chromium" in name:
+        if "chromium" in desktop_file:
             return ["chromium-browser"], True
-        if "vivaldi" in name:
+        if "vivaldi" in desktop_file:
             return ["vivaldi"], True
-        if "firefox" in name:
+        if "firefox" in desktop_file:
             return ["firefox"], False
     except Exception:
         pass
     return ["xdg-open"], False
+
+def select_html_files():
+    try:
+        out = subprocess.check_output(
+            ["zenity", "--file-selection", "--multiple", "--separator=\n",
+             "--title=Select HTML File", "--file-filter=HTML files | *.html *.htm"],
+            text=True, stderr=subprocess.DEVNULL
+        ).strip()
+        if out:
+            return [line for line in out.splitlines() if line.strip()]
+    except Exception:
+        pass
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+        root = tk.Tk()
+        root.withdraw()
+        return list(filedialog.askopenfilenames(
+            title="Select HTML File",
+            filetypes=[("HTML files", "*.html *.htm"), ("All files", "*.*")]
+        ))
+    except Exception:
+        return []
 
 def make_desktop_app(html_path):
     abs_path = os.path.abspath(html_path)
@@ -73,13 +93,7 @@ Categories=Utility;
 def main():
     files = [p for p in sys.argv[1:] if p.lower().endswith((".html", ".htm"))]
     if not files:
-        root = tk.Tk()
-        root.withdraw()
-        selected = filedialog.askopenfilenames(
-            title="アプリ化するHTMLファイルを選択",
-            filetypes=[("HTML files", "*.html *.htm"), ("All files", "*.*")]
-        )
-        files = list(selected)
+        files = select_html_files()
     for f in files:
         make_desktop_app(f)
 

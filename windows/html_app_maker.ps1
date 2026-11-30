@@ -65,24 +65,22 @@ function Get-DefaultBrowserExe {
         }
         if ($progId) {
             $cmd = (Get-ItemProperty "Registry::HKEY_CLASSES_ROOT\$progId\shell\open\command" -ErrorAction SilentlyContinue).'(Default)'
-            if ($cmd -match '^"([^"]+)"') {
-                return $Matches[1]
-            } elseif ($cmd -match '^(\S+)') {
-                return $Matches[1]
-            }
+            if ($cmd -match '^"([^"]+)"') { return $Matches[1] }
+            elseif ($cmd -match '^(\S+)') { return $Matches[1] }
         }
     } catch {}
-    foreach ($fallback in @(
+    foreach ($fb in @(
+        "C:\Program Files\Google\Chrome\Application\chrome.exe",
+        "C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
         "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        "C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-        "C:\Program Files\Google\Chrome\Application\chrome.exe"
+        "C:\Program Files\Microsoft\Edge\Application\msedge.exe"
     )) {
-        if (Test-Path $fallback) { return $fallback }
+        if (Test-Path $fb) { return $fb }
     }
     return "msedge.exe"
 }
 
-$appDir = Join-Path $env:LOCALAPPDATA "HtmlAppMaker"
+$appDir = Join-Path $env:LOCALAPPDATA "HTMLAppTool"
 if (-not (Test-Path $appDir)) { New-Item -ItemType Directory -Path $appDir -Force | Out-Null }
 
 $toolIco = Join-Path $appDir "tool_icon.ico"
@@ -94,7 +92,7 @@ if ($Files -and $Files.Count -eq 1 -and $Files[0] -eq "__INIT_ONLY__") { exit }
 
 if (-not $Files -or $Files.Count -eq 0) {
     $dlg = New-Object System.Windows.Forms.OpenFileDialog
-    $dlg.Title = "HTMLファイルを選択"
+    $dlg.Title = "Select HTML File"
     $dlg.Filter = "HTML Files (*.html;*.htm)|*.html;*.htm|All Files (*.*)|*.*"
     $dlg.Multiselect = $true
     if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
@@ -105,9 +103,7 @@ if (-not $Files -or $Files.Count -eq 0) {
 }
 
 $browserExe = Get-DefaultBrowserExe
-$exeLower = $browserExe.ToLower()
-$isChromium = ($exeLower -match "(chrome|msedge|brave|vivaldi|opera|chromium)\.exe$")
-
+$isChromium = ($browserExe.ToLower() -match "(chrome|msedge|brave|vivaldi|opera|chromium)\.exe$")
 $desktop = [Environment]::GetFolderPath('Desktop')
 $ws = New-Object -ComObject WScript.Shell
 
