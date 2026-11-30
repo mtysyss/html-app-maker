@@ -12,7 +12,6 @@ osacompile -o "$DIST_APP" macos/droplet.applescript
 rm -f "$DIST_APP/Contents/Resources/applet.icns"
 mv /tmp/generator.icns "$DIST_APP/Contents/Resources/custom.icns"
 mv /tmp/webapp.icns "$DIST_APP/Contents/Resources/webapp.icns"
-cp macos/make_app.py "$DIST_APP/Contents/Resources/make_app.py"
 
 /usr/libexec/PlistBuddy -c "Delete :CFBundleIconFile" "$DIST_APP/Contents/Info.plist" 2>/dev/null || true
 /usr/libexec/PlistBuddy -c "Add :CFBundleIconFile string custom" "$DIST_APP/Contents/Info.plist"
