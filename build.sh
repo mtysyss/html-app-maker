@@ -21,7 +21,7 @@ cp macos/make_app.py "$DIST_APP/Contents/Resources/make_app.py"
 xattr -cr "$DIST_APP"
 codesign --force --deep --sign - "$DIST_APP" 2>/dev/null
 
-ditto -c -k --sequesterRsrc --keepParent "$DIST_APP" dist/macOS/HTMLアプリ化ツール_macOS.zip
+ditto -c -k --sequesterRsrc --keepParent "$DIST_APP" dist/macOS/HTMLAppTool_macOS.zip
 rm -rf "$WORK_DIR"
 
 # --- Windows ビルド (CRLF変換してZIP化) ---
@@ -29,12 +29,12 @@ rm -rf "$WORK_DIR"
 data = open("windows/HTMLアプリ化ツール.bat", "r", encoding="utf-8").read().replace("\r\n", "\n").replace("\n", "\r\n")
 open("dist/Windows/HTMLアプリ化ツール.bat", "w", encoding="utf-8").write(data)
 '
-(cd dist/Windows && zip -q ../HTMLアプリ化ツール_Windows.zip HTMLアプリ化ツール.bat)
+(cd dist/Windows && zip -q ../HTMLAppTool_Windows.zip HTMLアプリ化ツール.bat)
 
 # --- Ubuntu ビルド ---
 cp ubuntu/html_app_maker.py ubuntu/install_ubuntu.sh dist/Ubuntu/
-(cd dist/Ubuntu && zip -q ../HTMLアプリ化ツール_Ubuntu.zip html_app_maker.py install_ubuntu.sh)
+(cd dist/Ubuntu && zip -q ../HTMLAppTool_Ubuntu.zip html_app_maker.py install_ubuntu.sh)
 
-cp dist/macOS/HTMLアプリ化ツール_macOS.zip dist/
+cp dist/macOS/HTMLAppTool_macOS.zip dist/
 echo "マルチOSビルド完了:"
 ls -lh dist/*.zip
