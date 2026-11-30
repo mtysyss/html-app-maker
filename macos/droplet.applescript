@@ -11,16 +11,17 @@ on processFiles(fileList)
 	set appBundle to POSIX path of (path to me)
 	set resDir to appBundle & "Contents/Resources/"
 	set desktopDir to POSIX path of (path to desktop folder)
+	set urlJs to resDir & "url.js"
+	set browserJs to resDir & "browser.js"
+	set browserPath to do shell script "osascript -l JavaScript " & quoted form of browserJs
 
 	repeat with anItem in fileList
 		set itemPath to POSIX path of anItem
 		if itemPath ends with ".html" or itemPath ends with ".htm" or itemPath ends with ".HTML" or itemPath ends with ".HTM" then
 			set fileName to do shell script "basename " & quoted form of itemPath
 			set baseName to do shell script "f=" & quoted form of fileName & "; echo \"${f%.*}\""
-			set fileURL to do shell script "osascript -l JavaScript -e \"function run(a){return file://+encodeURI(a[0])}\" " & quoted form of itemPath
+			set fileURL to do shell script "osascript -l JavaScript " & quoted form of urlJs & " " & quoted form of itemPath
 			set outApp to desktopDir & baseName & ".app"
-
-			set browserPath to my resolveBrowserApp()
 			set tmpScpt to "/tmp/htmlapp_" & (random number from 10000 to 99999) & ".applescript"
 
 			if browserPath is not "" then
@@ -47,8 +48,3 @@ on processFiles(fileList)
 		end if
 	end repeat
 end processFiles
-
-on resolveBrowserApp()
-	set jxa to "ObjC.import(AppKit);var ws=$.NSWorkspace.sharedWorkspace;var u=ws.URLForApplicationToOpenURL($.NSURL.URLWithString(https://example.com));var p=u?ObjC.unwrap(u.path):;var lp=p.toLowerCase();if(lp.indexOf(chrome)!==-1||lp.indexOf(edge)!==-1||lp.indexOf(brave)!==-1||lp.indexOf(vivaldi)!==-1||lp.indexOf(chromium)!==-1||lp.indexOf(arc)!==-1){p;}else{var ids=[com.google.Chrome,com.microsoft.edgemac,com.brave.Browser,com.vivaldi.Vivaldi,org.chromium.Chromium];var found=;for(var i=0;i<ids.length;i++){var au=ws.URLForApplicationWithBundleIdentifier(ids[i]);if(au&&!au.isNil()){found=ObjC.unwrap(au.path);break;}}found;}"
-	return do shell script "osascript -l JavaScript -e " & quoted form of jxa
-end resolveBrowserApp
